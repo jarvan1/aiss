@@ -153,6 +153,11 @@ on `PATH` to *resume*; browsing and previewing work without any of them.
 Sessions whose original directory no longer exists are hidden — set
 `AISS_SHOW_MISSING=1` to keep them.
 
+A Claude session is listed by the first prompt you typed. IDE clients such as
+the VS Code extension put context of their own (`<ide_opened_file>`,
+`<ide_selection>`) in front of it in the same message; that is skipped, so these
+sessions stay searchable by what you asked.
+
 Codex's Zstandard-compressed rollouts (`.jsonl.zst`) are scanned and previewed
 directly, including rollouts retained after migration to paginated history.
 Decompression is streamed inside `aiss`; no `zstd` command or unpacked copy is

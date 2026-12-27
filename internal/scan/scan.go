@@ -36,25 +36,45 @@ func mtime(path string) (t session.Session, ok bool) {
 	return session.Session{ModTime: fi.ModTime()}, true
 }
 
-// contentText pulls the first usable text out of a message "content" field,
-// which may be a plain string or an array of typed blocks.
-func contentText(raw json.RawMessage) string {
+// contentTexts returns every text a message "content" field carries, in order:
+// a plain string, or the text of each typed block. IDE clients such as the VS
+// Code extension put injected context (<ide_opened_file>…</ide_opened_file>,
+// <ide_selection>…) in a block of its own before the user's prompt, so the
+// first text is not necessarily what the user typed.
+func contentTexts(raw json.RawMessage) []string {
 	if len(raw) == 0 {
-		return ""
+		return nil
 	}
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
-		return s
+		if s == "" {
+			return nil
+		}
+		return []string{s}
 	}
 	var blocks []struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
 	}
-	if json.Unmarshal(raw, &blocks) == nil {
-		for _, b := range blocks {
-			if b.Text != "" {
-				return b.Text
-			}
+	if json.Unmarshal(raw, &blocks) != nil {
+		return nil
+	}
+	var out []string
+	for _, b := range blocks {
+		if b.Text != "" {
+			out = append(out, b.Text)
+		}
+	}
+	return out
+}
+
+// firstUserPrompt picks the first text a person typed from a user message. A
+// leading "<" or "Caveat:" marks injected text, which is skipped block by block
+// rather than discarding the whole message.
+func firstUserPrompt(raw json.RawMessage) string {
+	for _, t := range contentTexts(raw) {
+		if !session.ReAngle.MatchString(t) && !session.ReCaveat.MatchString(t) {
+			return t
 		}
 	}
 	return ""
@@ -116,10 +136,7 @@ func scanClaude(root string, keepMissing bool) []session.Session {
 				cwd = l.Cwd
 			}
 			if prompt == "" && l.Type == "user" {
-				t := contentText(l.Message.Content)
-				if t != "" && !session.ReAngle.MatchString(t) && !session.ReCaveat.MatchString(t) {
-					prompt = t
-				}
+				prompt = firstUserPrompt(l.Message.Content)
 			}
 			return true
 		})
