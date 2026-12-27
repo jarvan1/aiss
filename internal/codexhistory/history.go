@@ -7,14 +7,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jarvan1/aiss/internal/session"
+	"github.com/jarvan1/aiss/internal/sqlitedb"
 	_ "modernc.org/sqlite"
 )
 
@@ -43,30 +42,6 @@ func newestDB(home, prefix string) string {
 	return newest
 }
 
-func openReadOnly(path string) (*sql.DB, error) {
-	if path == "" {
-		return nil, os.ErrNotExist
-	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return nil, err
-	}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}
-	if filepath.VolumeName(abs) != "" && !strings.HasPrefix(u.Path, "/") {
-		u.Path = "/" + u.Path // file:///C:/... on Windows
-	}
-	q := u.Query()
-	q.Set("mode", "ro")
-	q.Set("_pragma", "busy_timeout(1000)")
-	u.RawQuery = q.Encode()
-	db, err := sql.Open("sqlite", u.String())
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	return db, nil
-}
-
 // List returns active paginated threads, including ones whose rollout no longer
 // exists. Unsupported older schemas return an error so callers can retain their
 // file-based discovery path.
@@ -84,7 +59,7 @@ func Lookup(home, id string) (Thread, error) {
 }
 
 func list(home, id string) ([]Thread, error) {
-	db, err := openReadOnly(newestDB(home, "state"))
+	db, err := sqlitedb.OpenReadOnly(newestDB(home, "state"))
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +104,7 @@ func list(home, id string) ([]Thread, error) {
 // Messages loads the current user/assistant projection in rollout order. This
 // also sees turns recorded after migration that aren't in an old .jsonl.zst.
 func Messages(path, id string) ([]Message, error) {
-	db, err := openReadOnly(path)
+	db, err := sqlitedb.OpenReadOnly(path)
 	if err != nil {
 		return nil, err
 	}

@@ -158,8 +158,10 @@ directly, including rollouts retained after migration to paginated history.
 Decompression is streamed inside `aiss`; no `zstd` command or unpacked copy is
 needed. Paginated sessions are also discovered from `state_*.sqlite`, and their
 current conversation is read from `thread_history_*.sqlite` even if the rollout
-is gone. Databases are opened read-only with no external `sqlite3` dependency.
-Resume uses the original session ID through Codex as usual.
+is gone. Databases are opened read-only with no external `sqlite3` dependency:
+`aiss` never writes to them, and never creates, checkpoints, or removes the
+`-wal`/`-shm` files SQLite usually needs for that. Resume uses the original
+session ID through Codex as usual.
 
 Codex's internal `Guardian review` approval threads are hidden by default, so
 they do not appear as duplicate chats beside their parent conversation. For

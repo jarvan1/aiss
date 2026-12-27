@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jarvan1/aiss/internal/session"
+	"github.com/jarvan1/aiss/internal/sqlitedb"
 )
 
 // Names reads optional naming metadata without depending on the paginated
@@ -28,7 +29,7 @@ func Names(home string) map[string]string {
 		}
 		return true
 	})
-	db, err := openReadOnly(newestDB(home, "state"))
+	db, err := sqlitedb.OpenReadOnly(newestDB(home, "state"))
 	if err != nil {
 		return names
 	}
