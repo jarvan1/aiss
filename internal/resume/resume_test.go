@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jarvan1/aiss/internal/agytest"
 	"github.com/jarvan1/aiss/internal/session"
 	"github.com/klauspost/compress/zstd"
 )
@@ -34,6 +35,50 @@ func TestResumeCompressedCodexPreservesIDModelAndProfile(t *testing.T) {
 	}
 }
 
+func TestResumeAgyKeepsTheConversationModel(t *testing.T) {
+	store := agytest.New(t)
+	id := "e2dbe105-ba69-4f1f-bb1a-32df8c57032b"
+	store.Transcript(id, "transcript.jsonl",
+		agytest.Step("MODEL", "PLANNER_RESPONSE", "2026-12-26T13:58:43Z", "gemini-neon-high", "earlier answer"),
+		agytest.Step("MODEL", "PLANNER_RESPONSE", "2026-12-26T14:00:59Z", "claude-sonnet-5-5-low", "final answer"))
+	s := session.Session{Provider: "agy", ID: id, Cwd: "/tmp/project", AgyHome: store.Home, File: store.File(id)}
+	p, err := PlanResume(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "( cd '/tmp/project' && agy '--conversation' '" + id + "' '--model' 'claude-sonnet-5-5-low' )"
+	if got := p.Shell(); got != want {
+		t.Fatalf("shell:\n got %q\nwant %q", got, want)
+	}
+	want = "Push-Location '/tmp/project'; try { & 'agy' '--conversation' '" + id + "' '--model' 'claude-sonnet-5-5-low' } finally { Pop-Location }"
+	if got := p.PowerShell(); got != want {
+		t.Fatalf("PowerShell:\n got %q\nwant %q", got, want)
+	}
+
+	// Without a transcript the model is unknown, and agy's own choice stands.
+	s.ID, s.File = "no-log", ""
+	p, err = PlanResume(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.Shell(), "( cd '/tmp/project' && agy '--conversation' 'no-log' )"; got != want {
+		t.Fatalf("without a transcript:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestResumeAgySelectsAStoreBesideTheDefault(t *testing.T) {
+	s := session.Session{Provider: "agy", ID: "c-1", Cwd: "/tmp/project",
+		AgyHome: filepath.Join(session.Home(), ".gemini", "antigravity-cli-alt")}
+	p, err := PlanResume(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "( cd '/tmp/project' && agy '--app_data_dir=antigravity-cli-alt' '--conversation' 'c-1' )"
+	if got := p.Shell(); got != want {
+		t.Fatalf("shell:\n got %q\nwant %q", got, want)
+	}
+}
+
 func TestPlanResumeShell(t *testing.T) {
 	cases := []struct {
 		s    session.Session
@@ -42,6 +87,7 @@ func TestPlanResumeShell(t *testing.T) {
 		{session.Session{Provider: "claude", ID: "abc", Cwd: "/tmp/p"}, "( cd '/tmp/p' && claude '--resume' 'abc' )"},
 		{session.Session{Provider: "copilot", ID: "u-1", Cwd: "/tmp/x"}, "( cd '/tmp/x' && copilot '--resume=u-1' )"},
 		{session.Session{Provider: "gemini", ID: "h", Cwd: "/tmp/g"}, "( cd '/tmp/g' && gemini )"},
+		{session.Session{Provider: "agy", ID: "c-1", Cwd: "/tmp/y"}, "( cd '/tmp/y' && agy '--conversation' 'c-1' )"},
 	}
 	for _, c := range cases {
 		p, err := PlanResume(c.s)
@@ -104,6 +150,7 @@ func TestPlanResumePowerShell(t *testing.T) {
 		{session.Session{Provider: "claude", ID: "abc", Cwd: `C:\tmp\p`}, `Push-Location 'C:\tmp\p'; try { & 'claude' '--resume' 'abc' } finally { Pop-Location }`},
 		{session.Session{Provider: "copilot", ID: "u-1", Cwd: `C:\x`}, `Push-Location 'C:\x'; try { & 'copilot' '--resume=u-1' } finally { Pop-Location }`},
 		{session.Session{Provider: "gemini", ID: "h", Cwd: `C:\g`}, `Push-Location 'C:\g'; try { & 'gemini' } finally { Pop-Location }`},
+		{session.Session{Provider: "agy", ID: "c-1", Cwd: `C:\y`}, `Push-Location 'C:\y'; try { & 'agy' '--conversation' 'c-1' } finally { Pop-Location }`},
 	}
 	for _, c := range cases {
 		p, err := PlanResume(c.s)

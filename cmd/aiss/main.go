@@ -1,6 +1,6 @@
 // Command aiss is a cross-platform fuzzy picker over the session histories of
-// several AI CLIs (Claude Code, Codex, Copilot CLI, Gemini CLI). Pick a session
-// and it re-enters it in the original working directory.
+// several AI CLIs (Claude Code, Codex, Copilot CLI, Gemini CLI, Antigravity
+// CLI). Pick a session and it re-enters it in the original working directory.
 //
 // Usage:
 //
@@ -159,9 +159,9 @@ const usage = `aiss — fuzzy picker over AI CLI session histories
   aiss scan                 list sessions (provider, id, cwd, preview, file)
   aiss preview <prov> <f>   render one session's preview
 
-Providers: claude, codex, copilot, gemini
+Providers: claude, codex, copilot, gemini, agy
 Env: AISS_CLAUDE_DIR, AISS_CODEX_DIR, AISS_COPILOT_DIR, AISS_GEMINI_DIR,
-     AISS_CODEX_HOMES, AISS_CODEX_SQLITE_HOME,
+     AISS_AGY_DIR, AISS_CODEX_HOMES, AISS_CODEX_SQLITE_HOME,
      AISS_SHOW_MISSING=1 (keep sessions whose dir was deleted)
      AISS_SHOW_INTERNAL=1 (include Codex Guardian approval reviews)
 `

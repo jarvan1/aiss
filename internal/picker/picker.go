@@ -310,7 +310,7 @@ func (m *picker) fullRepaint() tea.Cmd {
 	}
 }
 
-var providers = []string{"claude", "codex", "copilot", "gemini"}
+var providers = []string{"claude", "codex", "copilot", "gemini", "agy"}
 
 // matchProvider reports the provider a query term selects: an exact name, or an
 // unambiguous prefix (e.g. "cla" → claude, but "co" is ambiguous so it's not a

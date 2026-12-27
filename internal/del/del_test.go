@@ -84,6 +84,66 @@ func TestBuildPlanCopilotAndGeminiRemoveDir(t *testing.T) {
 	}
 }
 
+func TestBuildPlanAgyPrefersNativeClean(t *testing.T) {
+	id := "e2dbe105-ba69-4f1f-bb1a-32df8c57032b"
+	home := filepath.Join(session.Home(), ".gemini", "antigravity-cli")
+	s := session.Session{Provider: "agy", ID: id, File: filepath.Join(home, "conversations", id+".db"), AgyHome: home}
+	p, err := BuildPlan(s, session.Dirs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNative := []string{"agy", "conversations", "clean", "--yes", id}
+	wantPaths := []string{s.File, filepath.Join(home, "brain", id)}
+	if strings.Join(p.NativeCmd(), " ") != strings.Join(wantNative, " ") {
+		t.Errorf("native cmd = %v, want %v", p.NativeCmd(), wantNative)
+	}
+	if strings.Join(p.Paths(), "|") != strings.Join(wantPaths, "|") {
+		t.Errorf("paths = %v, want %v", p.Paths(), wantPaths)
+	}
+
+	// A store beside agy's default is named for it; home and id are derived
+	// from the file when the session doesn't record them.
+	alt := filepath.Join(session.Home(), ".gemini", "antigravity-cli-alt")
+	file := filepath.Join(alt, "conversations", id+".db")
+	p, err = BuildPlan(session.Session{Provider: "agy", File: file}, session.Dirs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNative = []string{"agy", "--app_data_dir=antigravity-cli-alt", "conversations", "clean", "--yes", id}
+	wantPaths = []string{file, filepath.Join(alt, "brain", id)}
+	if strings.Join(p.NativeCmd(), " ") != strings.Join(wantNative, " ") {
+		t.Errorf("native cmd = %v, want %v", p.NativeCmd(), wantNative)
+	}
+	if strings.Join(p.Paths(), "|") != strings.Join(wantPaths, "|") {
+		t.Errorf("paths = %v, want %v", p.Paths(), wantPaths)
+	}
+}
+
+func TestBuildPlanAgyOnlyPassesAConversationID(t *testing.T) {
+	home := filepath.Join(session.Home(), ".gemini", "antigravity-cli")
+	// agy reads an argument after the ids as another id, so a name that is one
+	// of its selection options must never reach the command.
+	s := session.Session{Provider: "agy", ID: "--older-than=0",
+		File: filepath.Join(home, "conversations", "--older-than=0.db"), AgyHome: home}
+	p, err := BuildPlan(s, session.Dirs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.NativeCmd()) != 0 {
+		t.Errorf("native cmd = %v, want none", p.NativeCmd())
+	}
+	if want := strings.Join([]string{s.File, filepath.Join(home, "brain", s.ID)}, "|"); strings.Join(p.Paths(), "|") != want {
+		t.Errorf("paths = %v, want %v", p.Paths(), want)
+	}
+
+	// Outside the home directory only agy itself may delete.
+	away := filepath.Join(t.TempDir(), "conversations", "e2dbe105-ba69-4f1f-bb1a-32df8c57032b.db")
+	p, err = BuildPlan(session.Session{Provider: "agy", ID: "e2dbe105-ba69-4f1f-bb1a-32df8c57032b", File: away}, session.Dirs{})
+	if err != nil || len(p.Paths()) != 0 || p.NativeCmd()[len(p.NativeCmd())-1] != "e2dbe105-ba69-4f1f-bb1a-32df8c57032b" {
+		t.Errorf("store outside home = %#v, %v", p, err)
+	}
+}
+
 func TestBuildPlanUnknownProvider(t *testing.T) {
 	if _, err := BuildPlan(session.Session{Provider: "nope"}, session.Dirs{}); err == nil {
 		t.Error("expected error for unknown provider")

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/jarvan1/aiss/internal/agyhistory"
 	"github.com/jarvan1/aiss/internal/session"
 )
 
@@ -55,6 +56,19 @@ func PlanResume(s session.Session) (Plan, error) {
 		return Plan{dir: dir, name: "copilot", args: []string{"--resume=" + s.ID}}, nil
 	case "gemini":
 		return Plan{dir: dir, name: "gemini", note: "gemini-cli has no resume-by-id; opening in the directory"}, nil
+	case "agy":
+		// agy resumes with its default model rather than the one the
+		// conversation last used, so name that model explicitly.
+		home, id := agyhistory.Locate(s)
+		var args []string
+		if flag := agyhistory.DirFlag(home); flag != "" {
+			args = append(args, flag)
+		}
+		args = append(args, "--conversation", id)
+		if model := agyhistory.LastModel(agyhistory.Transcript(home, id)); model != "" {
+			args = append(args, "--model", model)
+		}
+		return Plan{dir: dir, name: "agy", args: args}, nil
 	}
 	return Plan{}, fmt.Errorf("unknown provider %q", s.Provider)
 }

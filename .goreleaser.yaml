@@ -39,7 +39,7 @@ homebrew_casks:
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
     directory: Casks
     homepage: "https://github.com/jarvan1/aiss"
-    description: "Fuzzy picker over AI CLI session histories (Claude Code / Codex / Copilot / Gemini)"
+    description: "Fuzzy picker over AI CLI session histories (Claude Code / Codex / Copilot / Gemini / Antigravity CLI)"
     # The released binaries are unsigned; strip the Gatekeeper quarantine flag on
     # install so macOS doesn't block them.
     hooks:

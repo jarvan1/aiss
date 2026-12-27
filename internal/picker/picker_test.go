@@ -162,6 +162,9 @@ func TestMatchProvider(t *testing.T) {
 		"codex":   "codex",
 		"cla":     "claude", // unambiguous prefix
 		"gem":     "gemini",
+		"agy":     "agy",
+		"ag":      "agy",
+		"a":       "agy",
 		"co":      "", // ambiguous (codex/copilot) → not a provider term
 		"c":       "", // ambiguous
 		"binance": "", // not a provider
@@ -229,6 +232,32 @@ func TestRefilterProviderTermExcludesOthers(t *testing.T) {
 	m.refilter()
 	if len(m.filtered) != 4 {
 		t.Errorf(`empty query → %d rows, want 4`, len(m.filtered))
+	}
+}
+
+func TestAgySessionsAreFoundByProviderOrPrompt(t *testing.T) {
+	m := &picker{chosen: -1, sessions: []session.Session{
+		{Provider: "agy", Cwd: "/p/notes", File: "/h/conversations/c.db", Preview: "Reply with OK"},
+		{Provider: "claude", Cwd: "/p/c", File: "/sessions/c.jsonl", Preview: "a session that mentions agy"},
+	}}
+	m.targets = make([]string, len(m.sessions))
+	for i, s := range m.sessions {
+		m.targets[i] = rowLabel(s)
+	}
+	if got := m.targets[0]; !strings.HasPrefix(got, "agy ") || !strings.HasSuffix(got, "Reply with OK") {
+		t.Fatalf("row label = %q", got)
+	}
+	for query, want := range map[string]string{
+		"agy":      "agy", // the provider, not the claude prompt that mentions it
+		"ag":       "agy", // unambiguous prefix
+		"ok":       "agy", // prompt text
+		"mentions": "claude",
+	} {
+		m.input.SetValue(query)
+		m.refilter()
+		if got := m.providersOf(); len(got) != 1 || got[0] != want {
+			t.Errorf("search %q → providers %v, want [%s]", query, got, want)
+		}
 	}
 }
 

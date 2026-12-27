@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jarvan1/aiss/internal/agyhistory"
 	"github.com/jarvan1/aiss/internal/codexhistory"
 	"github.com/jarvan1/aiss/internal/session"
 	"github.com/mattn/go-runewidth"
@@ -209,8 +210,70 @@ func readTranscript(s session.Session) (meta, []turn) {
 		return readCopilot(s.File)
 	case "gemini":
 		return readGemini(s.File)
+	case "agy":
+		return readAgy(s)
 	}
 	return meta{provider: s.Provider, cwd: s.Cwd}, nil
+}
+
+func readAgy(s session.Session) (meta, []turn) {
+	m := meta{provider: "agy", cwd: s.Cwd}
+	home, id := agyhistory.Locate(s)
+	if m.cwd == "" {
+		m.cwd = agyhistory.Workspace(s.File) // `aiss preview` passes only the file
+	}
+	var turns []turn
+	agyhistory.Steps(agyhistory.Transcript(home, id), func(step agyhistory.Step) bool {
+		if ts := session.ParseTime(step.CreatedAt); !ts.IsZero() {
+			if m.t0.IsZero() {
+				m.t0 = ts
+			}
+			m.t1 = ts
+		}
+		if step.Model != "" {
+			m.model = step.Model
+		}
+		switch {
+		case step.Source == "USER_EXPLICIT" && step.Type == "USER_INPUT":
+			m.nUser++
+			if text := agyhistory.UserRequest(step.Content); text != "" {
+				turns = append(turns, turn{"user", text})
+			}
+		case step.Source == "MODEL" && step.Type == "PLANNER_RESPONSE":
+			m.nAsst++
+			var parts []string
+			if step.Content != "" {
+				parts = append(parts, step.Content)
+			}
+			for _, call := range step.ToolCalls {
+				name := call.Name
+				if name == "" {
+					name = "tool"
+				}
+				parts = append(parts, "🔧 "+name)
+			}
+			if len(parts) > 0 {
+				turns = append(turns, turn{"assistant", strings.Join(parts, "\n")})
+			}
+		case step.Source == "MODEL" && step.Type == "GENERIC":
+			// The result of the tool call just before it.
+			const result = "↩  [tool result]"
+			if n := len(turns) - 1; n >= 0 && turns[n].role == "assistant" {
+				turns[n].text += "\n" + result
+			} else {
+				turns = append(turns, turn{"assistant", result})
+			}
+		}
+		return true
+	})
+	if m.model == "" {
+		m.model = "?"
+	}
+	if len(turns) == 0 && s.Preview != "" {
+		// Without a transcript the index row is all that is left to show.
+		turns = append(turns, turn{"user", s.Preview})
+	}
+	return m, turns
 }
 
 func readPaginatedCodex(s session.Session) (meta, []turn, error) {

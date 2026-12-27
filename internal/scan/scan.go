@@ -1,5 +1,5 @@
 // Package scan discovers resumable sessions on disk across every supported
-// AI CLI (Claude Code, Codex, Copilot CLI, Gemini CLI).
+// AI CLI (Claude Code, Codex, Copilot CLI, Gemini CLI, Antigravity CLI).
 package scan
 
 import (
@@ -22,6 +22,7 @@ func Scan(d session.Dirs, keepMissing bool) []session.Session {
 	out = append(out, scanCodexHomes(d, keepMissing)...)
 	out = append(out, scanCopilot(d.Copilot, keepMissing)...)
 	out = append(out, scanGemini(d.Gemini)...)
+	out = append(out, scanAgy(d.Agy, keepMissing)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].ModTime.After(out[j].ModTime)
 	})

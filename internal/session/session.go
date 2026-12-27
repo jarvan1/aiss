@@ -17,7 +17,7 @@ import (
 
 // Session is one resumable AI-CLI conversation discovered on disk.
 type Session struct {
-	Provider            string    // claude | codex | copilot | gemini
+	Provider            string    // claude | codex | copilot | gemini | agy
 	ID                  string    // resume key (uuid / dir name)
 	Cwd                 string    // original working directory
 	File                string    // path to the session file on disk
@@ -30,6 +30,7 @@ type Session struct {
 	CodexHistoryDB      string    // paginated history database, when discovered
 	Model               string    // latest recorded model from paginated state
 	CodexInternalReview bool      // Guardian approval assessment, not a user chat
+	AgyHome             string    // Antigravity CLI app data dir holding conversations/<id>.db and brain/<id>
 }
 
 // ProviderLabel returns the picker/scan label, including an originating
@@ -68,6 +69,7 @@ type Dirs struct {
 	CodexProfileSelections map[string]CodexProfileSelection
 	Copilot                string
 	Gemini                 string
+	Agy                    string
 }
 
 // DefaultDirs returns the scan roots, honoring the AISS_*_DIR overrides.
@@ -92,6 +94,7 @@ func DefaultDirs() Dirs {
 		CodexProfileSelections: LoadCodexProfileSelections(),
 		Copilot:                EnvOr("AISS_COPILOT_DIR", filepath.Join(h, ".copilot", "session-state")),
 		Gemini:                 EnvOr("AISS_GEMINI_DIR", filepath.Join(h, ".gemini", "tmp")),
+		Agy:                    EnvOr("AISS_AGY_DIR", filepath.Join(h, ".gemini", "antigravity-cli")),
 	}
 }
 

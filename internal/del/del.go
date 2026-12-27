@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jarvan1/aiss/internal/agyhistory"
 	"github.com/jarvan1/aiss/internal/session"
 )
 
@@ -88,6 +89,24 @@ func BuildPlan(s session.Session, dirs session.Dirs) (Plan, error) {
 	case "gemini":
 		// tmp/<hash>/ — remove the whole per-session directory.
 		add(filepath.Dir(s.File))
+	case "agy":
+		// `agy conversations clean` also drops agy's index row, so prefer it;
+		// still remove the conversation database and its brain artifacts in
+		// case the command is gone. The id is only ever passed as an argument
+		// in the UUID shape agy assigns: agy reads a later flag as an id, so a
+		// stray name must not turn into one of its selection options.
+		home, id := agyhistory.Locate(s)
+		if agyhistory.IsConversationID(id) {
+			p.nativeCmd = []string{"agy"}
+			if flag := agyhistory.DirFlag(home); flag != "" {
+				p.nativeCmd = append(p.nativeCmd, flag)
+			}
+			p.nativeCmd = append(p.nativeCmd, "conversations", "clean", "--yes", id)
+		}
+		add(s.File)
+		if id != "" {
+			add(filepath.Join(home, "brain", id))
+		}
 	default:
 		return Plan{}, fmt.Errorf("unknown provider %q", s.Provider)
 	}
